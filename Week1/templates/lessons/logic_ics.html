@@ -1,0 +1,12 @@
+<h3>Lesson: from bits to gates</h3>
+<p>A <strong>bit</strong> has one of two values, 0 or 1. Eight bits form a byte. In a digital circuit, LOW and HIGH are ranges of electrical voltage interpreted as 0 and 1. The 74xx TTL family normally uses a 5 V supply. A logic 0 or 1 describes the interpreted level, not an exact voltage at every pin.</p>
+<p>A gate combines input bits according to a rule. AND outputs 1 only when both inputs are 1. OR outputs 1 when either input is 1. NOT reverses one input. NAND and NOR reverse AND and OR. XOR outputs 1 when the inputs differ. The truth table below lists every pair of inputs, so you can predict an output before connecting a chip.</p>
+
+<h3>How to read a 74xx IC</h3>
+<p>The number on a chip identifies its function. A 7408 contains four independent two-input AND gates, while a 7404 contains six one-input inverters. A standard 14-pin dual in-line package has a notch marking its top. Viewed from above, pin 1 is beside the notch and pin numbers increase counterclockwise. For the 14-pin gates in the table below, pin 14 supplies power and pin 7 is ground. Check the specific chip's datasheet for its input and output pin mapping before wiring it.</p>
+<p><strong>Arithmetic in hardware:</strong> the 7483 is a four-bit binary full adder. It combines two four-bit numbers and an input carry to produce four sum bits and an output carry. It has a different pin count and power-pin arrangement from the 14-pin gate chips, so consult its datasheet.</p>
+<p><strong>Worked example:</strong> on a 7408 AND gate, A = 1 and B = 0 give Y = 0. On a 7486 XOR gate, the same inputs give Y = 1. A 7404 inverter has one input: A = 0 gives Y = 1, and A = 1 gives Y = 0.</p>
+<details>
+  <summary>Try it: what does a NAND gate output for A = 1 and B = 1?</summary>
+  <p>0. AND gives 1 for two high inputs, then NAND inverts that result.</p>
+</details>

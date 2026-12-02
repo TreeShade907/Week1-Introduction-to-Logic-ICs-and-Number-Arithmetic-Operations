@@ -23,6 +23,7 @@
     <span class="section-kicker">01 / THE BUILDING BLOCKS</span>
     <h2>Meet the logic circuit ICs</h2>
     <p>Logic gates are the decision-makers inside digital systems. Integrated circuits (ICs) bring these gates together in compact chips. The 74xx TTL examples below use a 14-pin package: pin 14 connects to VCC (+5 V), while pin 7 connects to ground (GND).</p>
+    {% include "lessons/logic_ics.html" %}
     <div class="scroll"><table>
       <tr><th>IC</th><th>Gate</th><th>Gates per chip</th><th>Output</th></tr>
       <tr><td>7404</td><td>NOT (inverter)</td><td>6</td><td>Y = A'</td></tr>
@@ -47,6 +48,7 @@
     <span class="section-kicker">02 / TRANSLATE THE VALUE</span>
     <h2>Convert between number systems</h2>
     <p>Enter a value and choose its starting base. The results update instantly, giving you the equivalent representation in binary, octal, decimal, and hexadecimal.</p>
+    {% include "lessons/conversions.html" %}
     <div class="row">
       <div><label for="cv">Number to convert</label><input id="cv" autocomplete="off" placeholder="For example, 1011 or 2F"></div>
       <div><label for="cb">From base</label>
@@ -59,6 +61,7 @@
     <span class="section-kicker">03 / WORK WITH THE NUMBERS</span>
     <h2>Calculate in your chosen base</h2>
     <p>Choose an operation, enter two values, and select their number system. Your answer will be displayed in the same base and translated into the other supported bases.</p>
+    {% include "lessons/arithmetic.html" %}
     <div class="row">
       <div><label for="a1">First value</label><input id="a1" autocomplete="off"></div>
       <div><label for="ao">Operation</label>

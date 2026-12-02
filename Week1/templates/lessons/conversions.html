@@ -1,0 +1,23 @@
+<h3>Lesson: place value and bases</h3>
+<p>The <strong>base</strong>, or radix, tells you how many digit symbols a number system uses. Binary uses 0–1, octal uses 0–7, decimal uses 0–9, and hexadecimal uses 0–9 plus A–F (A = 10 through F = 15). A digit's value depends on its position: from right to left, the places are base<sup>0</sup>, base<sup>1</sup>, base<sup>2</sup>, and so on.</p>
+<p><strong>Expand to decimal:</strong> multiply each digit by its place value and add. For example, 101101<sub>2</sub> = 1×2<sup>5</sup> + 0×2<sup>4</sup> + 1×2<sup>3</sup> + 1×2<sup>2</sup> + 0×2<sup>1</sup> + 1×2<sup>0</sup> = 45<sub>10</sub>. This sum-of-products method works for any starting base.</p>
+
+<h3>Decimal to another base: divide and read upward</h3>
+<p>Divide the decimal number repeatedly by the target base. Keep each remainder, then read the remainders from the last division to the first. To convert 45<sub>10</sub> to binary:</p>
+<div class="scroll"><table>
+  <tr><th>Division</th><th>Quotient</th><th>Remainder</th></tr>
+  <tr><td>45 ÷ 2</td><td>22</td><td>1</td></tr>
+  <tr><td>22 ÷ 2</td><td>11</td><td>0</td></tr>
+  <tr><td>11 ÷ 2</td><td>5</td><td>1</td></tr>
+  <tr><td>5 ÷ 2</td><td>2</td><td>1</td></tr>
+  <tr><td>2 ÷ 2</td><td>1</td><td>0</td></tr>
+  <tr><td>1 ÷ 2</td><td>0</td><td>1</td></tr>
+</table></div>
+<p>Reading the last column upward gives 101101<sub>2</sub>. For octal or hexadecimal, divide by 8 or 16 instead and translate remainders 10–15 into A–F.</p>
+
+<h3>Binary shortcuts: group digits from the right</h3>
+<p>Each octal digit represents <strong>three</strong> binary bits, and each hexadecimal digit represents <strong>four</strong>. Pad the leftmost group with zeros when needed. For 101101<sub>2</sub>, group 101 | 101 to get 55<sub>8</sub>. Group 0010 | 1101 to get 2D<sub>16</sub>. Reverse the process by replacing each octal or hexadecimal digit with its three-bit or four-bit binary group.</p>
+<details>
+  <summary>Try it: convert 110101<sub>2</sub> to octal and decimal</summary>
+  <p>Group 110 | 101 to get 65<sub>8</sub>. Expand 32 + 16 + 4 + 1 to get 53<sub>10</sub>. Enter 110101 in the converter below and select Binary to check.</p>
+</details>
