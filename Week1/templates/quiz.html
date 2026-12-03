@@ -8,8 +8,8 @@
     {% if answers is not none %}
     <p class="quiz-score">Score {{ attempt.score }} / {{ attempt.total }} · {{ (attempt.score * 100 / attempt.total)|round|int }}%</p>
     {% else %}
-    <p>Enter your answers, then submit to see your score and corrections.</p>
-    <form method="post">
+    <p>Select an answer for each question. You can review your choices before final submission. Once submitted, this quiz cannot be retaken.</p>
+    <form method="post" id="quiz-form" data-total="{{ attempt.total }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     {% endif %}
     {% for item in questions %}
@@ -20,12 +20,30 @@
       <p class="{{ 'quiz-correct' if correct[index] else 'quiz-wrong' }}">{{ 'Correct' if correct[index] else 'Incorrect' }} · Your answer: {{ answers[index] or 'No answer' }} · Correct answer: {{ item.answer }}</p>
       <p>{{ item.explanation }}</p>
       {% else %}
-      <label for="answer_{{ index }}">Answer</label>
-      <input id="answer_{{ index }}" name="answer_{{ index }}" maxlength="100" autocomplete="off">
+      <fieldset class="quiz-options">
+        <legend>Answer for question {{ loop.index }}</legend>
+        {% for choice in item.choices %}
+        <label><input type="radio" name="answer_{{ index }}" value="{{ choice }}"><span>{{ choice }}</span></label>
+        {% endfor %}
+      </fieldset>
       {% endif %}
     </div>
     {% endfor %}
     {% if answers is none %}<button class="btn" type="submit">Submit answers</button></form>{% endif %}
   </section>
 </main>
+{% endblock %}
+{% block scripts %}
+<script>
+  const quizForm = document.getElementById("quiz-form");
+  if (quizForm) {
+    quizForm.addEventListener("submit", event => {
+      const unanswered = Number(quizForm.dataset.total) - quizForm.querySelectorAll('input[type="radio"]:checked').length;
+      const warning = unanswered ? ` ${unanswered} question${unanswered === 1 ? " is" : "s are"} unanswered.` : "";
+      if (!window.confirm(`Submit this quiz?${warning} You cannot retake it after submitting.`)) {
+        event.preventDefault();
+      }
+    });
+  }
+</script>
 {% endblock %}
