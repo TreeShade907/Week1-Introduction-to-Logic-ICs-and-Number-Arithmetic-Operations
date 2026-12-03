@@ -5,6 +5,7 @@
   <section class="card content-card">
     <span class="section-kicker">{{ title }} · SET {{ attempt.set_code }}</span>
     <h1>{{ attempt.email }}</h1>
+    <p>Student number · {{ attempt.student_number or 'Not set' }}</p>
     <p class="quiz-score">Overall score {{ attempt.score }} / {{ attempt.total }} · {{ (attempt.score * 100 / attempt.total)|round|int }}%</p>
     <div class="quiz-breakdown">
       {% for topic in breakdown %}<span>{{ topic.label }} · {{ topic.correct }} / {{ topic.total }}</span>{% endfor %}

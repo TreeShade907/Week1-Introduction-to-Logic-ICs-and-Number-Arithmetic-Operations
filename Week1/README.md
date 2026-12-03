@@ -87,3 +87,4 @@ Optional database settings: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`. Optional
 - The included database credentials and professor code are examples. Replace them before deployment.
 - The default server binds to `127.0.0.1` and runs with Flask debug mode disabled. Use a production WSGI server for deployment.
 - Each email address can register once. Student and professor accounts use the same email uniqueness rule.
+- Student accounts require a unique student number in the format `TUPC-12-3456` at signup and login. The number appears on the student dashboard and in professor quiz results. When `app.py` starts, it adds the column to an existing database if needed. Students who registered earlier can enter their student number on their next login to link it to their account.

@@ -59,10 +59,18 @@ def init_db():
             cur.execute("""CREATE TABLE IF NOT EXISTS users (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 email VARCHAR(255) NOT NULL UNIQUE,
+                student_number VARCHAR(12) NULL,
                 password_hash VARCHAR(255) NOT NULL,
                 role ENUM('student','professor') NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_users_student_number (student_number)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+            cur.execute("SHOW COLUMNS FROM users LIKE 'student_number'")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE users ADD COLUMN student_number VARCHAR(12) NULL")
+            cur.execute("SHOW INDEX FROM users WHERE Key_name='uq_users_student_number'")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE users ADD UNIQUE KEY uq_users_student_number (student_number)")
             cur.execute("""CREATE TABLE IF NOT EXISTS quiz_attempts (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 user_id INT NOT NULL,
@@ -103,6 +111,7 @@ def check_csrf():
 
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+STUDENT_NUMBER_RE = re.compile(r"^TUPC-[0-9]{2}-[0-9]{4}$")
 
 
 def role_from_request():
@@ -120,8 +129,32 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        student_number = request.form.get("student_number", "").strip().upper()
         row = query_one("SELECT * FROM users WHERE email=%s AND role=%s", (email, role))
         if row and check_password_hash(row["password_hash"], password):
+            if role == "student":
+                if not STUDENT_NUMBER_RE.fullmatch(student_number):
+                    flash("Enter your student number in the format TUPC-12-3456.", "error")
+                    return render_template("auth.html", page="login", role=role)
+                if row["student_number"] and row["student_number"] != student_number:
+                    flash("The student number does not match this account.", "error")
+                    return render_template("auth.html", page="login", role=role)
+                if row["student_number"] is None:
+                    try:
+                        with db().cursor() as cur:
+                            cur.execute("""UPDATE users SET student_number=%s
+                                WHERE id=%s AND student_number IS NULL""", (student_number, row["id"]))
+                            if not cur.rowcount:
+                                cur.execute("SELECT student_number FROM users WHERE id=%s FOR UPDATE", (row["id"],))
+                                if cur.fetchone()["student_number"] != student_number:
+                                    db().rollback()
+                                    flash("The student number does not match this account.", "error")
+                                    return render_template("auth.html", page="login", role=role)
+                        db().commit()
+                    except pymysql.err.IntegrityError:
+                        db().rollback()
+                        flash("That student number is already registered to another account.", "error")
+                        return render_template("auth.html", page="login", role=role)
             session.clear()
             session["user"] = row["email"]
             session["role"] = row["role"]
@@ -138,9 +171,12 @@ def signup():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
+        student_number = request.form.get("student_number", "").strip().upper()
         error = None
         if not EMAIL_RE.match(email):
             error = "Enter a valid email address so we can identify your account."
+        elif role == "student" and not STUDENT_NUMBER_RE.fullmatch(student_number):
+            error = "Enter your student number in the format TUPC-12-3456."
         elif len(password) < 8:
             error = "Choose a password with at least 8 characters."
         elif len(password) > 1024:
@@ -153,15 +189,19 @@ def signup():
             try:
                 with db().cursor() as cur:
                     cur.execute(
-                        "INSERT INTO users(email,password_hash,role) VALUES(%s,%s,%s)",
-                        (email, generate_password_hash(password), role),
+                        "INSERT INTO users(email,student_number,password_hash,role) VALUES(%s,%s,%s,%s)",
+                        (email, student_number if role == "student" else None,
+                         generate_password_hash(password), role),
                     )
                 db().commit()
                 flash("Your account is ready. Sign in to begin exploring NumaLogi.", "success")
                 return redirect(url_for("login", **({"mode": "professor"} if role == "professor" else {})))
             except pymysql.err.IntegrityError:
                 db().rollback()
-                error = "An account with that email already exists. Try signing in instead."
+                if role == "student" and query_one("SELECT id FROM users WHERE student_number=%s", (student_number,)):
+                    error = "That student number is already registered to another account."
+                else:
+                    error = "An account with that email already exists. Try signing in instead."
             except Exception:
                 db().rollback()
                 app.logger.exception("Account creation failed")
@@ -175,13 +215,20 @@ def dashboard():
     if "user" not in session:
         return redirect(url_for("login"))
     completed = {}
+    student_number = None
     if session.get("role") == "student":
         with db().cursor() as cur:
+            cur.execute("SELECT student_number FROM users WHERE email=%s AND role='student'", (session["user"],))
+            student = cur.fetchone()
+            if not student or not student["student_number"]:
+                session.clear()
+                return redirect(url_for("login"))
+            student_number = student["student_number"]
             cur.execute("""SELECT a.id, a.quiz_type, a.score, a.total FROM quiz_attempts a JOIN users u ON u.id=a.user_id
                 WHERE u.email=%s AND u.role='student' AND a.submitted_at IS NOT NULL
                 ORDER BY a.id""", (session["user"],))
             completed = {row["quiz_type"]: row for row in cur.fetchall()}
-    return render_template("dashboard.html", completed=completed)
+    return render_template("dashboard.html", completed=completed, student_number=student_number)
 
 
 @app.route("/quiz/start/<kind>", methods=["POST"])
@@ -190,8 +237,8 @@ def start_quiz(kind):
         return redirect(url_for("dashboard"))
     if kind not in TOPICS:
         return "Unknown quiz", 404
-    student = query_one("SELECT id FROM users WHERE email=%s AND role='student'", (session["user"],))
-    if not student:
+    student = query_one("SELECT id, student_number FROM users WHERE email=%s AND role='student'", (session["user"],))
+    if not student or not student["student_number"]:
         session.clear()
         return redirect(url_for("login"))
     with db().cursor() as cur:
@@ -218,8 +265,8 @@ def start_quiz(kind):
 def quiz_attempt(attempt_id):
     if session.get("role") != "student":
         return redirect(url_for("dashboard"))
-    student = query_one("SELECT id FROM users WHERE email=%s AND role='student'", (session["user"],))
-    if not student:
+    student = query_one("SELECT id, student_number FROM users WHERE email=%s AND role='student'", (session["user"],))
+    if not student or not student["student_number"]:
         session.clear()
         return redirect(url_for("login"))
     if request.method == "POST":
@@ -281,7 +328,7 @@ def professor_results():
     if session.get("role") != "professor":
         return redirect(url_for("dashboard"))
     with db().cursor() as cur:
-        cur.execute("""SELECT a.id, u.email, a.quiz_type, a.set_code, a.score,
+        cur.execute("""SELECT a.id, u.email, u.student_number, a.quiz_type, a.set_code, a.score,
             a.total, a.submitted_at FROM quiz_attempts a JOIN users u ON u.id=a.user_id
             WHERE a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC, a.id DESC""")
         attempts = cur.fetchall()
@@ -292,7 +339,7 @@ def professor_results():
 def professor_result(attempt_id):
     if session.get("role") != "professor":
         return redirect(url_for("dashboard"))
-    attempt = query_one("""SELECT a.*, u.email FROM quiz_attempts a
+    attempt = query_one("""SELECT a.*, u.email, u.student_number FROM quiz_attempts a
         JOIN users u ON u.id=a.user_id WHERE a.id=%s AND a.submitted_at IS NOT NULL""", (attempt_id,))
     if not attempt:
         return "Result not found", 404
