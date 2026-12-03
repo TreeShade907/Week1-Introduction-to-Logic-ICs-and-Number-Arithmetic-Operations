@@ -16,7 +16,7 @@ PROFESSOR_CODE = os.environ.get("PROFESSOR_CODE", "TUP-ACTS-PROF")
 DB_HOST = os.environ.get("DB_HOST", "localhost")
 DB_PORT = int(os.environ.get("DB_PORT", "3306"))
 DB_USER = os.environ.get("DB_USER", "bitgate_user")
-DB_PASSWORD = os.environ.get("DB_PASSWORD", "ChangeMe123!")
+DB_PASSWORD = os.environ.get("DB_PASSWORD", "Melody123")
 DB_NAME = os.environ.get("DB_NAME", "bitgate")
 
 app = Flask(__name__)
