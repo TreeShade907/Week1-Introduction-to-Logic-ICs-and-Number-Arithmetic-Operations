@@ -23,7 +23,6 @@
         <input id="student_number" name="student_number" type="text" required maxlength="12"
                pattern="TUPC-[0-9]{2}-[0-9]{4}" autocomplete="off" placeholder="TUPC-12-3456"
                title="Use the format TUPC-12-3456">
-        {% if page == 'login' %}<p class="auth-subtitle">If you registered before student numbers were added, enter your number here to link it to your account on this sign-in.</p>{% endif %}
         {% endif %}
         <label for="password">Password</label>
         <input id="password" name="password" type="password" required minlength="{{ 8 if page == 'signup' else 1 }}" autocomplete="{{ 'new-password' if page == 'signup' else 'current-password' }}" placeholder="{{ 'Create a secure password' if page == 'signup' else 'Enter your password' }}">

@@ -16,12 +16,12 @@
 <div class="ambient ambient-one" aria-hidden="true"></div>
 <div class="ambient ambient-two" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="{{ url_for('landing') }}" aria-label="NumaLogi home">
+  <div class="brand">
     <div class="logos">
       <div class="logo" title="TUP"><img src="{{ url_for('static', filename='img/tup.png') }}" alt="TUP" onerror="this.replaceWith(document.createTextNode('TUP'))"></div>
       <div class="logo" title="ACTS"><img src="{{ url_for('static', filename='img/acts.png') }}" alt="ACTS" onerror="this.replaceWith(document.createTextNode('ACTS'))"></div>
     </div>
-  </a>
+  </div>
   <button class="icon-btn" id="themeBtn" aria-label="Toggle dark or light theme" title="Toggle theme">&#9681;</button>
 </header>
 {% block body %}{% endblock %}
