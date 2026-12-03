@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="quiz-page">
+  <a href="{{ url_for('dashboard') }}">← Dashboard</a>
+  <section class="card content-card">
+    <span class="section-kicker">PROFESSOR MODE</span>
+    <h1>Student quiz results</h1>
+    <p>Open a submission to see each answer, the correct answer, and an explanation.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Student</th><th>Quiz</th><th>Set</th><th>Score</th><th>Submitted</th><th>Review</th></tr></thead>
+      <tbody>
+      {% for attempt in attempts %}
+      <tr><td>{{ attempt.email }}</td><td>{{ topics[attempt.quiz_type][0] }}</td><td>{{ attempt.set_code }}</td>
+        <td>{{ attempt.score }} / {{ attempt.total }} · {{ (attempt.score * 100 / attempt.total)|round|int }}%</td>
+        <td>{{ attempt.submitted_at }}</td><td><a href="{{ url_for('professor_result', attempt_id=attempt.id) }}">View answers</a></td></tr>
+      {% else %}<tr><td colspan="6">No submitted quizzes yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</main>
+{% endblock %}

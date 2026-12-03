@@ -17,3 +17,17 @@ CREATE TABLE IF NOT EXISTS users (
   role ENUM('student','professor') NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  quiz_type VARCHAR(16) NOT NULL,
+  set_code CHAR(1) NOT NULL,
+  questions_json LONGTEXT NOT NULL,
+  answers_json LONGTEXT NULL,
+  score INT NULL,
+  total INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  submitted_at TIMESTAMP NULL DEFAULT NULL,
+  INDEX (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

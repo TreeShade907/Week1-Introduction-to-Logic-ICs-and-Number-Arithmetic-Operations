@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="quiz-page">
+  <a href="{{ url_for('dashboard') }}">← Dashboard</a>
+  <section class="card content-card">
+    <span class="section-kicker">SET {{ attempt.set_code }} · {{ attempt.total }} QUESTIONS</span>
+    <h1>{{ title }}</h1>
+    {% if answers is not none %}
+    <p class="quiz-score">Score {{ attempt.score }} / {{ attempt.total }} · {{ (attempt.score * 100 / attempt.total)|round|int }}%</p>
+    {% else %}
+    <p>Enter your answers, then submit to see your score and corrections.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% endif %}
+    {% for item in questions %}
+    {% set index = loop.index0 %}
+    <div class="quiz-question">
+      <p><strong>{{ loop.index }}. {{ item.prompt }}</strong></p>
+      {% if answers is not none %}
+      <p class="{{ 'quiz-correct' if correct[index] else 'quiz-wrong' }}">{{ 'Correct' if correct[index] else 'Incorrect' }} · Your answer: {{ answers[index] or 'No answer' }} · Correct answer: {{ item.answer }}</p>
+      <p>{{ item.explanation }}</p>
+      {% else %}
+      <label for="answer_{{ index }}">Answer</label>
+      <input id="answer_{{ index }}" name="answer_{{ index }}" maxlength="100" autocomplete="off">
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if answers is none %}<button class="btn" type="submit">Submit answers</button></form>{% endif %}
+  </section>
+</main>
+{% endblock %}

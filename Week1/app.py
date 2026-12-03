@@ -2,11 +2,13 @@
 import os
 import re
 import secrets
+import json
 
 import pymysql
 import pymysql.cursors
 from flask import Flask, g, redirect, render_template, request, session, url_for, flash
 from werkzeug.security import generate_password_hash, check_password_hash
+from quiz import TOPICS, make_questions, normalize
 
 APP_NAME = "NumaLogi"
 TAGLINE = "A hands-on space for digital logic and number systems."
@@ -60,6 +62,19 @@ def init_db():
                 password_hash VARCHAR(255) NOT NULL,
                 role ENUM('student','professor') NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+            cur.execute("""CREATE TABLE IF NOT EXISTS quiz_attempts (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                quiz_type VARCHAR(16) NOT NULL,
+                set_code CHAR(1) NOT NULL,
+                questions_json LONGTEXT NOT NULL,
+                answers_json LONGTEXT NULL,
+                score INT NULL,
+                total INT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                submitted_at TIMESTAMP NULL DEFAULT NULL,
+                INDEX (user_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
         conn.commit()
     except Exception:
@@ -160,6 +175,109 @@ def dashboard():
     if "user" not in session:
         return redirect(url_for("login"))
     return render_template("dashboard.html")
+
+
+@app.route("/quiz/start/<kind>", methods=["POST"])
+def start_quiz(kind):
+    if session.get("role") != "student":
+        return redirect(url_for("dashboard"))
+    if kind not in TOPICS:
+        return "Unknown quiz", 404
+    student = query_one("SELECT id FROM users WHERE email=%s AND role='student'", (session["user"],))
+    if not student:
+        session.clear()
+        return redirect(url_for("login"))
+    previous = query_one("""SELECT set_code FROM quiz_attempts WHERE user_id=%s AND quiz_type=%s
+        ORDER BY id DESC LIMIT 1""", (student["id"], kind))
+    set_code = secrets.choice([code for code in "ABC" if not previous or code != previous["set_code"]])
+    questions = make_questions(kind, set_code)
+    with db().cursor() as cur:
+        cur.execute("""INSERT INTO quiz_attempts
+            (user_id, quiz_type, set_code, questions_json, total)
+            VALUES (%s, %s, %s, %s, %s)""",
+            (student["id"], kind, set_code, json.dumps(questions), len(questions)))
+        attempt_id = cur.lastrowid
+    db().commit()
+    return redirect(url_for("quiz_attempt", attempt_id=attempt_id))
+
+
+@app.route("/quiz/<int:attempt_id>", methods=["GET", "POST"])
+def quiz_attempt(attempt_id):
+    if session.get("role") != "student":
+        return redirect(url_for("dashboard"))
+    student = query_one("SELECT id FROM users WHERE email=%s AND role='student'", (session["user"],))
+    if not student:
+        session.clear()
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        try:
+            with db().cursor() as cur:
+                cur.execute("""SELECT * FROM quiz_attempts WHERE id=%s AND user_id=%s FOR UPDATE""",
+                            (attempt_id, student["id"]))
+                attempt = cur.fetchone()
+                if not attempt:
+                    return "Quiz not found", 404
+                if attempt["submitted_at"] is None:
+                    questions = json.loads(attempt["questions_json"])
+                    answers = [request.form.get(f"answer_{index}", "").strip()[:100]
+                               for index in range(len(questions))]
+                    score = sum(normalize(answer) == normalize(item["answer"])
+                                for answer, item in zip(answers, questions))
+                    cur.execute("""UPDATE quiz_attempts SET answers_json=%s, score=%s,
+                        submitted_at=CURRENT_TIMESTAMP WHERE id=%s""",
+                        (json.dumps(answers), score, attempt_id))
+            db().commit()
+        except Exception:
+            db().rollback()
+            raise
+        return redirect(url_for("quiz_attempt", attempt_id=attempt_id))
+    attempt = query_one("SELECT * FROM quiz_attempts WHERE id=%s AND user_id=%s",
+                        (attempt_id, student["id"]))
+    if not attempt:
+        return "Quiz not found", 404
+    return render_template("quiz.html", attempt=attempt,
+                           questions=json.loads(attempt["questions_json"]),
+                           answers=json.loads(attempt["answers_json"]) if attempt["answers_json"] else None,
+                           correct=[normalize(answer) == normalize(item["answer"])
+                                    for answer, item in zip(json.loads(attempt["answers_json"]), json.loads(attempt["questions_json"]))]
+                           if attempt["answers_json"] else None,
+                           title=TOPICS[attempt["quiz_type"]][0])
+
+
+@app.route("/professor/results")
+def professor_results():
+    if session.get("role") != "professor":
+        return redirect(url_for("dashboard"))
+    with db().cursor() as cur:
+        cur.execute("""SELECT a.id, u.email, a.quiz_type, a.set_code, a.score,
+            a.total, a.submitted_at FROM quiz_attempts a JOIN users u ON u.id=a.user_id
+            WHERE a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC, a.id DESC""")
+        attempts = cur.fetchall()
+    return render_template("professor_results.html", attempts=attempts, topics=TOPICS)
+
+
+@app.route("/professor/results/<int:attempt_id>")
+def professor_result(attempt_id):
+    if session.get("role") != "professor":
+        return redirect(url_for("dashboard"))
+    attempt = query_one("""SELECT a.*, u.email FROM quiz_attempts a
+        JOIN users u ON u.id=a.user_id WHERE a.id=%s AND a.submitted_at IS NOT NULL""", (attempt_id,))
+    if not attempt:
+        return "Result not found", 404
+    questions = json.loads(attempt["questions_json"])
+    answers = json.loads(attempt["answers_json"])
+    correct = [normalize(answer) == normalize(item["answer"])
+               for answer, item in zip(answers, questions)]
+    breakdown = {}
+    for item, passed in zip(questions, correct):
+        topic = item["topic"]
+        if topic not in breakdown:
+            breakdown[topic] = {"label": TOPICS[topic][0], "correct": 0, "total": 0}
+        breakdown[topic]["total"] += 1
+        breakdown[topic]["correct"] += passed
+    return render_template("professor_result.html", attempt=attempt,
+                           questions=questions, answers=answers, correct=correct,
+                           breakdown=breakdown.values(), title=TOPICS[attempt["quiz_type"]][0])
 
 
 @app.route("/logout", methods=["POST"])

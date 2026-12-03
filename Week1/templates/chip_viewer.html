@@ -1,0 +1,36 @@
+<div class="chip-viewer">
+  <div class="chip-header">
+    <div><h3>Meet the chip</h3><p>Choose a device. Click a pin to follow its signal path.</p></div>
+    <div><label for="chip-device">Device</label><select id="chip-device">
+      <option>7408</option><option>7400</option><option>7402</option><option>7404</option>
+      <option>7432</option><option>7486</option><option>7483</option>
+    </select></div>
+  </div>
+  <div class="chip-layout">
+    <div class="chip-board">
+      <span class="chip-caption">TOP VIEW · NOTCH UP</span>
+      <div class="chip-package" id="chip-package">
+        <div class="chip-pins" id="chip-left"></div>
+        <div class="chip-body"><span id="chip-label">7408</span><small id="chip-function">AND</small></div>
+        <div class="chip-pins" id="chip-right"></div>
+      </div>
+      <p id="chip-description">Quad 2-input AND · 14-pin DIP</p>
+    </div>
+    <div class="chip-info">
+      <span class="section-kicker">SELECTED PIN</span>
+      <h3 id="selected-pin">Pin 1 · 1A</h3>
+      <p id="pin-path">Gate 1: pins 1, 2 → 3. The highlighted pins belong to this gate.</p>
+      <h3 id="gate-title">Try the AND gate</h3>
+      <div class="gate-controls">
+        <button type="button" id="gate-a">A: 0</button>
+        <button type="button" id="gate-b">B: 0</button>
+        <span aria-hidden="true">→</span><output id="gate-output">Y: 0</output>
+      </div>
+      <div class="scroll"><table aria-label="Selected gate truth table">
+        <thead><tr id="gate-head"><th>A</th><th>B</th><th>Y</th></tr></thead>
+        <tbody id="gate-truth"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <p class="table-caption">The 14-pin gate chips use VCC on pin 14 and GND on pin 7. The 7402 has a different gate pin arrangement. The 7483 is a 16-pin adder.</p>
+</div>

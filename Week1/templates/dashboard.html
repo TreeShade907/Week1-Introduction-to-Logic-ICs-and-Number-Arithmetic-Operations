@@ -17,6 +17,8 @@
     <button role="tab" aria-selected="true" data-tab="ics">Logic circuit ICs</button>
     <button role="tab" aria-selected="false" data-tab="conv">Number conversion</button>
     <button role="tab" aria-selected="false" data-tab="arith">Arithmetic</button>
+    <button role="tab" aria-selected="false" data-tab="quizzes">Quizzes</button>
+    {% if session.role == 'professor' %}<a class="tab-link" href="{{ url_for('professor_results') }}">Student results</a>{% endif %}
   </div>
 
   <section class="card content-card" id="ics">
@@ -42,6 +44,7 @@
       <tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td></tr>
       <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
     </table></div>
+    {% include "chip_viewer.html" %}
   </section>
 
   <section class="card content-card" id="conv" hidden>
@@ -71,6 +74,26 @@
         <select id="ab"><option value="2">Binary (2)</option><option value="8">Octal (8)</option><option value="10" selected>Decimal (10)</option><option value="16">Hexadecimal (16)</option></select></div>
     </div>
     <div id="aout" aria-live="polite"></div>
+  </section>
+
+  <section class="card content-card" id="quizzes" hidden>
+    <span class="section-kicker">04 / CHECK YOUR UNDERSTANDING</span>
+    <h2>Lesson quizzes</h2>
+    {% if session.role == 'student' %}
+    <p>Choose a topic. Each attempt gets one of three question sets: A, B, or C. Submit your answers to see your score and corrections.</p>
+    <div class="quiz-grid">
+      {% for kind, label, count in [('ics', 'Logic Circuit ICs', 20), ('conversion', 'Number conversion', 20), ('arithmetic', 'Arithmetic', 20), ('combined', 'All lessons', 35)] %}
+      <form class="quiz-choice" method="post" action="{{ url_for('start_quiz', kind=kind) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <h3>{{ label }}</h3>
+        <p>{{ count }} questions · random set A, B, or C</p>
+        <button class="btn" type="submit">Start quiz</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>Review submitted quizzes, scores, and each student's answers on the <a href="{{ url_for('professor_results') }}">student results page</a>.</p>
+    {% endif %}
   </section>
 </main>
 {% endblock %}

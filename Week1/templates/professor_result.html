@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="quiz-page">
+  <a href="{{ url_for('professor_results') }}">← Student results</a>
+  <section class="card content-card">
+    <span class="section-kicker">{{ title }} · SET {{ attempt.set_code }}</span>
+    <h1>{{ attempt.email }}</h1>
+    <p class="quiz-score">Overall score {{ attempt.score }} / {{ attempt.total }} · {{ (attempt.score * 100 / attempt.total)|round|int }}%</p>
+    <div class="quiz-breakdown">
+      {% for topic in breakdown %}<span>{{ topic.label }} · {{ topic.correct }} / {{ topic.total }}</span>{% endfor %}
+    </div>
+    {% for item in questions %}
+    {% set index = loop.index0 %}
+    <div class="quiz-question">
+      <p><strong>{{ loop.index }}. {{ item.prompt }}</strong></p>
+      <p class="{{ 'quiz-correct' if correct[index] else 'quiz-wrong' }}">{{ 'Correct' if correct[index] else 'Incorrect' }} · Student: {{ answers[index] or 'No answer' }} · Answer: {{ item.answer }}</p>
+      <p>{{ item.explanation }}</p>
+    </div>
+    {% endfor %}
+  </section>
+</main>
+{% endblock %}
