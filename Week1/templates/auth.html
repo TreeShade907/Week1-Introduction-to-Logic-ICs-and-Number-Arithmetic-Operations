@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block body %}
 <main class="auth-main">
-  <a class="back" href="{{ url_for('landing') }}" aria-label="Return to the introduction" title="Back to introduction"><span aria-hidden="true">‹</span></a>
+  <a class="back" data-slide="back" href="{{ url_for('landing') }}" aria-label="Return to the introduction" title="Back to introduction"><span aria-hidden="true">‹</span></a>
   <div class="auth">
     {% set m = 'professor' if role == 'professor' else None %}
     <div class="tabs" aria-label="Account options">

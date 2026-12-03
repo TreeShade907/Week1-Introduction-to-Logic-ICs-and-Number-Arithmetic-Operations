@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#064e3b">
 <title>Digital Logic Learning Space</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark";}catch(e){document.documentElement.dataset.theme="dark";}</script>
+<script>try{var s=sessionStorage.getItem("slide");if(s){sessionStorage.removeItem("slide");document.documentElement.dataset.slide=s;}}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -25,5 +26,6 @@
 </header>
 {% block body %}{% endblock %}
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<script src="{{ url_for('static', filename='js/slide.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>
