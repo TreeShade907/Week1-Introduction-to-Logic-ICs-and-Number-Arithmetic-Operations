@@ -80,15 +80,22 @@
     <span class="section-kicker">04 / CHECK YOUR UNDERSTANDING</span>
     <h2>Lesson quizzes</h2>
     {% if session.role == 'student' %}
-    <p>Choose a topic. Each attempt gets one of three question sets: A, B, or C. Submit your answers to see your score and corrections.</p>
+    <p>Choose a topic to get a random question set: A, B, or C. Confirm your answers before submitting. Each quiz can be submitted once.</p>
     <div class="quiz-grid">
       {% for kind, label, count in [('ics', 'Logic Circuit ICs', 20), ('conversion', 'Number conversion', 20), ('arithmetic', 'Arithmetic', 20), ('combined', 'All lessons', 35)] %}
-      <form class="quiz-choice" method="post" action="{{ url_for('start_quiz', kind=kind) }}">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="quiz-choice">
         <h3>{{ label }}</h3>
         <p>{{ count }} questions · random set A, B, or C</p>
-        <button class="btn" type="submit">Start quiz</button>
-      </form>
+        {% if kind in completed %}
+          <p>Completed · {{ completed[kind].score }} / {{ completed[kind].total }}</p>
+          <a class="btn" href="{{ url_for('quiz_attempt', attempt_id=completed[kind].id) }}">View result</a>
+        {% else %}
+          <form method="post" action="{{ url_for('start_quiz', kind=kind) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn" type="submit">Start quiz</button>
+          </form>
+        {% endif %}
+      </div>
       {% endfor %}
     </div>
     {% else %}

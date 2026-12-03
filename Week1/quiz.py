@@ -16,6 +16,36 @@ def question(topic, prompt, answer, explanation):
     return {"topic": topic, "prompt": prompt, "answer": str(answer), "explanation": explanation}
 
 
+def add_choices(items, seed):
+    """Attach reproducible answer options, including for older unfinished attempts."""
+    rng = random.Random(seed)
+    for item in items:
+        if "choices" in item:
+            continue
+        answer = item["answer"]
+        if item["topic"] == "ics":
+            if answer in (*CHIPS.values(), "7483"):
+                alternatives = [chip for chip in (*CHIPS.values(), "7483") if chip != answer]
+                choices = [answer, *rng.sample(alternatives, 3)]
+            elif answer in ("0", "1"):
+                choices = ["0", "1"]
+            else:
+                alternatives = [str(value) for value in (2, 4, 6, 7, 8, 14, 16) if str(value) != answer]
+                choices = [answer, *rng.sample(alternatives, 3)]
+        else:
+            base = item.get("base")
+            if base is None:
+                base = 2 if item["topic"] == "arithmetic" else int(item["prompt"].split("to base ")[1].split(".")[0])
+            value = int(answer, base)
+            alternatives = [value + offset for offset in (-3, -2, -1, 1, 2, 3, 4, 5)
+                            if value + offset >= 0]
+            choices = [answer, *(format(number, {2: "b", 8: "o", 10: "d", 16: "X"}[base])
+                                  for number in rng.sample(alternatives, 3))]
+        rng.shuffle(choices)
+        item["choices"] = choices
+    return items
+
+
 def ic_questions(rng):
     items = []
     gates = list(CHIPS)
@@ -56,8 +86,10 @@ def conversion_questions(rng):
                           (16, 10), (2, 8), (8, 2), (2, 16), (16, 2)][index % 10]
         display = format(number, {2: "b", 8: "o", 10: "d", 16: "X"}[source])
         answer = format(number, {2: "b", 8: "o", 10: "d", 16: "X"}[target])
-        items.append(question("conversion", f"Convert {display} from base {source} to base {target}. Enter digits only.",
-                              answer, f"Both {display} (base {source}) and {answer} (base {target}) equal {number} in decimal."))
+        item = question("conversion", f"Convert {display} from base {source} to base {target}.",
+                        answer, f"Both {display} (base {source}) and {answer} (base {target}) equal {number} in decimal.")
+        item["base"] = target
+        items.append(item)
     return items
 
 
@@ -96,7 +128,7 @@ def make_questions(kind, set_code):
                  "arithmetic": arithmetic_questions}[kind](rng)
     rng.shuffle(items)
     assert len(items) == TOPICS[kind][1]
-    return items
+    return add_choices(items, f"{kind}:{set_code}:choices")
 
 
 def normalize(answer):

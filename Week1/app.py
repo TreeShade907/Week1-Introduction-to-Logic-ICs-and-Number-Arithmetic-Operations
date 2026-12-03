@@ -8,7 +8,7 @@ import pymysql
 import pymysql.cursors
 from flask import Flask, g, redirect, render_template, request, session, url_for, flash
 from werkzeug.security import generate_password_hash, check_password_hash
-from quiz import TOPICS, make_questions, normalize
+from quiz import TOPICS, add_choices, make_questions, normalize
 
 APP_NAME = "NumaLogi"
 TAGLINE = "A hands-on space for digital logic and number systems."
@@ -174,7 +174,14 @@ def signup():
 def dashboard():
     if "user" not in session:
         return redirect(url_for("login"))
-    return render_template("dashboard.html")
+    completed = {}
+    if session.get("role") == "student":
+        with db().cursor() as cur:
+            cur.execute("""SELECT a.id, a.quiz_type, a.score, a.total FROM quiz_attempts a JOIN users u ON u.id=a.user_id
+                WHERE u.email=%s AND u.role='student' AND a.submitted_at IS NOT NULL
+                ORDER BY a.id""", (session["user"],))
+            completed = {row["quiz_type"]: row for row in cur.fetchall()}
+    return render_template("dashboard.html", completed=completed)
 
 
 @app.route("/quiz/start/<kind>", methods=["POST"])
@@ -187,11 +194,17 @@ def start_quiz(kind):
     if not student:
         session.clear()
         return redirect(url_for("login"))
-    previous = query_one("""SELECT set_code FROM quiz_attempts WHERE user_id=%s AND quiz_type=%s
-        ORDER BY id DESC LIMIT 1""", (student["id"], kind))
-    set_code = secrets.choice([code for code in "ABC" if not previous or code != previous["set_code"]])
-    questions = make_questions(kind, set_code)
     with db().cursor() as cur:
+        cur.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (student["id"],))
+        cur.execute("""SELECT id, submitted_at FROM quiz_attempts
+            WHERE user_id=%s AND quiz_type=%s ORDER BY submitted_at IS NULL, id DESC LIMIT 1 FOR UPDATE""",
+            (student["id"], kind))
+        existing = cur.fetchone()
+        if existing:
+            db().rollback()
+            return redirect(url_for("quiz_attempt", attempt_id=existing["id"]))
+        set_code = secrets.choice("ABC")
+        questions = make_questions(kind, set_code)
         cur.execute("""INSERT INTO quiz_attempts
             (user_id, quiz_type, set_code, questions_json, total)
             VALUES (%s, %s, %s, %s, %s)""",
@@ -212,20 +225,33 @@ def quiz_attempt(attempt_id):
     if request.method == "POST":
         try:
             with db().cursor() as cur:
+                cur.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (student["id"],))
                 cur.execute("""SELECT * FROM quiz_attempts WHERE id=%s AND user_id=%s FOR UPDATE""",
                             (attempt_id, student["id"]))
                 attempt = cur.fetchone()
                 if not attempt:
+                    db().rollback()
                     return "Quiz not found", 404
-                if attempt["submitted_at"] is None:
-                    questions = json.loads(attempt["questions_json"])
-                    answers = [request.form.get(f"answer_{index}", "").strip()[:100]
-                               for index in range(len(questions))]
-                    score = sum(normalize(answer) == normalize(item["answer"])
-                                for answer, item in zip(answers, questions))
-                    cur.execute("""UPDATE quiz_attempts SET answers_json=%s, score=%s,
-                        submitted_at=CURRENT_TIMESTAMP WHERE id=%s""",
-                        (json.dumps(answers), score, attempt_id))
+                if attempt["submitted_at"] is not None:
+                    db().rollback()
+                    return redirect(url_for("quiz_attempt", attempt_id=attempt_id))
+                cur.execute("""SELECT id FROM quiz_attempts WHERE user_id=%s AND quiz_type=%s
+                    AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 1 FOR UPDATE""",
+                    (student["id"], attempt["quiz_type"]))
+                completed = cur.fetchone()
+                if completed:
+                    db().rollback()
+                    return redirect(url_for("quiz_attempt", attempt_id=completed["id"]))
+                questions = add_choices(json.loads(attempt["questions_json"]), f"attempt:{attempt_id}")
+                answers = [request.form.get(f"answer_{index}", "").strip()[:100]
+                           for index in range(len(questions))]
+                answers = [answer if answer in item["choices"] else ""
+                           for answer, item in zip(answers, questions)]
+                score = sum(normalize(answer) == normalize(item["answer"])
+                            for answer, item in zip(answers, questions))
+                cur.execute("""UPDATE quiz_attempts SET answers_json=%s, score=%s,
+                    submitted_at=CURRENT_TIMESTAMP WHERE id=%s""",
+                    (json.dumps(answers), score, attempt_id))
             db().commit()
         except Exception:
             db().rollback()
@@ -235,12 +261,18 @@ def quiz_attempt(attempt_id):
                         (attempt_id, student["id"]))
     if not attempt:
         return "Quiz not found", 404
+    if attempt["submitted_at"] is None:
+        completed = query_one("""SELECT id FROM quiz_attempts WHERE user_id=%s AND quiz_type=%s
+            AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 1""",
+            (student["id"], attempt["quiz_type"]))
+        if completed:
+            return redirect(url_for("quiz_attempt", attempt_id=completed["id"]))
+    questions = add_choices(json.loads(attempt["questions_json"]), f"attempt:{attempt_id}")
+    answers = json.loads(attempt["answers_json"]) if attempt["answers_json"] else None
     return render_template("quiz.html", attempt=attempt,
-                           questions=json.loads(attempt["questions_json"]),
-                           answers=json.loads(attempt["answers_json"]) if attempt["answers_json"] else None,
+                           questions=questions, answers=answers,
                            correct=[normalize(answer) == normalize(item["answer"])
-                                    for answer, item in zip(json.loads(attempt["answers_json"]), json.loads(attempt["questions_json"]))]
-                           if attempt["answers_json"] else None,
+                                    for answer, item in zip(answers, questions)] if answers else None,
                            title=TOPICS[attempt["quiz_type"]][0])
 
 
